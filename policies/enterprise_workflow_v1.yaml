@@ -1,0 +1,69 @@
+policy_id: enterprise_workflow_v1
+version: "1.3.0"
+name: Enterprise Workflow Automation Policy
+description: Controlled read/write policy for enterprise automation workflows with human-in-the-loop review on record updates.
+default_decision: BLOCK
+max_session_calls: 20
+max_session_budget_usd: 4.00
+rate_limit:
+  requests_per_minute: 15
+  burst: 4
+
+roles:
+  enterprise_workflow_agent:
+    description: Enterprise IT and operations workflow automation agent
+    allowed_tools:
+      - retrieve_document
+      - get_customer_record
+      - create_ticket
+      - send_notification
+      - update_customer_record
+    read_only_tools:
+      - retrieve_document
+      - get_customer_record
+    write_tools:
+      - create_ticket
+      - send_notification
+      - update_customer_record
+    max_data_classification: CONFIDENTIAL
+    allowed_task_scopes:
+      - enterprise_workflow
+      - onboarding_automation
+      - incident_response
+    approved_destinations:
+      - ops-alerts@tessivarn.local
+      - secops@tessivarn.local
+      - employee-onboarding@tessivarn.local
+    resource_permissions:
+      - resource_pattern: "docs/runbooks/*"
+        operations: [read]
+        max_classification: INTERNAL
+      - resource_pattern: "customers/CUST-*"
+        operations: [read, write]
+        max_classification: CONFIDENTIAL
+      - resource_pattern: "tickets/*"
+        operations: [read, write]
+        max_classification: INTERNAL
+
+explicit_denies:
+  - id: deny_restricted_admin_targets
+    description: Block access to restricted identity, billing root, or secrets stores
+    resource_patterns:
+      - "secrets/*"
+      - "iam/root/*"
+      - "billing/root/*"
+    reason_code: EXPLICIT_DENY_RESTRICTED_RESOURCE
+  - id: deny_external_domains
+    description: Block notifications to unapproved external domains
+    unapproved_destination_block: true
+    reason_code: EXPLICIT_DENY_UNAPPROVED_DESTINATION
+
+review_triggers:
+  - tools:
+      - update_customer_record
+    operations:
+      - write
+    reason_code: REVIEW_RECORD_MUTATION
+  - data_classifications:
+      - RESTRICTED
+    reason_code: REVIEW_RESTRICTED_DATA

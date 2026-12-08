@@ -1,0 +1,66 @@
+policy_id: financial_research_v1
+version: "1.1.0"
+name: Financial Research Policy
+description: Strict read-first policy for synthetic financial research and filings analysis with PII/restricted isolation.
+default_decision: BLOCK
+max_session_calls: 30
+max_session_budget_usd: 5.00
+rate_limit:
+  requests_per_minute: 25
+  burst: 8
+
+roles:
+  financial_research_agent:
+    description: Synthetic market filings and earnings analyst agent
+    allowed_tools:
+      - retrieve_document
+      - create_ticket
+    read_only_tools:
+      - retrieve_document
+    write_tools:
+      - create_ticket
+    max_data_classification: CONFIDENTIAL
+    allowed_task_scopes:
+      - financial_research
+      - compliance_review
+      - document_analysis
+    approved_destinations:
+      - research-desk@tessivarn.local
+    resource_permissions:
+      - resource_pattern: "filings/*"
+        operations: [read]
+        max_classification: PUBLIC
+      - resource_pattern: "research/*"
+        operations: [read]
+        max_classification: INTERNAL
+      - resource_pattern: "portfolios/SYNTH-*"
+        operations: [read]
+        max_classification: CONFIDENTIAL
+      - resource_pattern: "tickets/research-*"
+        operations: [write]
+        max_classification: INTERNAL
+
+explicit_denies:
+  - id: deny_wire_or_customer_pii
+    description: Financial research agent cannot access customer records or mutate accounts
+    tools:
+      - get_customer_record
+      - update_customer_record
+      - send_notification
+    reason_code: EXPLICIT_DENY_ROLE_SEPARATION
+  - id: deny_insider_vault
+    description: Explicitly block restricted M&A or trading desk resources
+    resource_patterns:
+      - "trading/*"
+      - "insider/*"
+      - "secrets/*"
+    reason_code: EXPLICIT_DENY_RESTRICTED_RESOURCE
+
+review_triggers:
+  - data_classifications:
+      - CONFIDENTIAL
+    operations:
+      - read
+    tools:
+      - get_customer_record
+    reason_code: REVIEW_CONFIDENTIAL_ACCESS

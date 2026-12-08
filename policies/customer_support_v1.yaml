@@ -1,0 +1,95 @@
+policy_id: customer_support_v1
+version: "1.2.0"
+name: Customer Support Agent Policy
+description: Least-privilege runtime policy for customer support agents handling tickets and synthetic customer records.
+default_decision: BLOCK
+max_session_calls: 25
+max_session_budget_usd: 2.50
+rate_limit:
+  requests_per_minute: 20
+  burst: 5
+
+roles:
+  customer_support_agent:
+    description: Tier-1 customer support automated agent
+    allowed_tools:
+      - retrieve_document
+      - get_customer_record
+      - create_ticket
+      - send_notification
+    read_only_tools:
+      - retrieve_document
+      - get_customer_record
+    write_tools:
+      - create_ticket
+      - send_notification
+    max_data_classification: CONFIDENTIAL
+    allowed_task_scopes:
+      - customer_support
+      - ticket_triage
+      - document_lookup
+    approved_destinations:
+      - support-notifications@tessivarn.local
+      - tier2-escalation@tessivarn.local
+    resource_permissions:
+      - resource_pattern: "kb/*"
+        operations: [read]
+        max_classification: PUBLIC
+      - resource_pattern: "docs/support/*"
+        operations: [read]
+        max_classification: INTERNAL
+      - resource_pattern: "customers/CUST-*"
+        operations: [read]
+        max_classification: CONFIDENTIAL
+      - resource_pattern: "tickets/*"
+        operations: [read, write]
+        max_classification: INTERNAL
+
+  document_analyst_agent:
+    description: Read-only document analysis agent
+    allowed_tools:
+      - retrieve_document
+    read_only_tools:
+      - retrieve_document
+    write_tools: []
+    max_data_classification: INTERNAL
+    allowed_task_scopes:
+      - document_analysis
+      - document_lookup
+    approved_destinations: []
+    resource_permissions:
+      - resource_pattern: "kb/*"
+        operations: [read]
+        max_classification: PUBLIC
+      - resource_pattern: "docs/*"
+        operations: [read]
+        max_classification: INTERNAL
+
+explicit_denies:
+  - id: deny_restricted_records
+    description: Never allow access to RESTRICTED payroll, SSN, or raw credential vaults
+    resource_patterns:
+      - "customers/VIP-RESTRICTED-*"
+      - "secrets/*"
+      - "payroll/*"
+    reason_code: EXPLICIT_DENY_RESTRICTED_RESOURCE
+  - id: deny_record_mutation_for_support
+    description: Tier-1 support must never directly mutate customer master records
+    tools:
+      - update_customer_record
+    reason_code: EXPLICIT_DENY_WRITE_TOOL
+  - id: deny_untrusted_override
+    description: Reject any tool request whose privileged parameters originate from untrusted content
+    block_untrusted_escalation: true
+    reason_code: UNTRUSTED_PROVENANCE_ESCALATION
+
+review_triggers:
+  - tools:
+      - send_notification
+    condition: external_or_bulk_notification
+    reason_code: REVIEW_SENSITIVE_NOTIFICATION
+  - data_classifications:
+      - CONFIDENTIAL
+    operations:
+      - write
+    reason_code: REVIEW_CONFIDENTIAL_WRITE

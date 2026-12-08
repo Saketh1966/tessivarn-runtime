@@ -1,0 +1,37 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - TESSIVARN_HOST=0.0.0.0
+      - TESSIVARN_PORT=8000
+      - TESSIVARN_DATABASE_URL=sqlite+aiosqlite:///./data/tessivarn.db
+      - TESSIVARN_POLICY_DIR=/app/policies
+      - TESSIVARN_MODEL_ARTIFACT_PATH=/app/datasets/isolation_forest_model.joblib
+      - TESSIVARN_ENABLE_OLLAMA=false
+    volumes:
+      - tessivarn_data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  frontend:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8000
+    depends_on:
+      - backend
+
+volumes:
+  tessivarn_data:

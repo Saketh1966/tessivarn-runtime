@@ -1,0 +1,73 @@
+[build-system]
+requires = ["setuptools>=75.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tessivarn-runtime"
+version = "0.1.0"
+description = "Tessivarn — Policy-Driven AI Agent Runtime Security and Observability Gateway"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12"
+authors = [
+    { name = "Saketh1966" }
+]
+keywords = [
+    "ai-security",
+    "agent-runtime",
+    "policy-engine",
+    "anomaly-detection",
+    "fastapi",
+    "llmops",
+    "observability",
+]
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic>=2.9.0",
+    "pydantic-settings>=2.6.0",
+    "sqlalchemy[asyncio]>=2.0.35",
+    "aiosqlite>=0.20.0",
+    "pyyaml>=6.0.2",
+    "scikit-learn>=1.5.2",
+    "numpy>=2.1.0",
+    "pandas>=2.2.0",
+    "prometheus-client>=0.21.0",
+    "httpx>=0.27.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=6.0.0",
+    "ruff>=0.8.0",
+    "matplotlib>=3.9.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["backend*", "simulations*", "benchmarks*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-q --tb=short"
+
+[tool.coverage.run]
+source = ["backend", "simulations"]
+omit = ["*/__pycache__/*", "tests/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["backend", "simulations", "benchmarks", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP", "B", "SIM"]
+ignore = ["B008"]
